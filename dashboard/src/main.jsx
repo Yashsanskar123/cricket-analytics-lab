@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import ReactDOM from "react-dom/client";
 import PlayerIntelligence from "./PlayerIntelligence.jsx";
+import MatchImpactLab from "./MatchImpactLab.jsx";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine,
   ReferenceArea, BarChart, Bar, Cell, ComposedChart, Area, ScatterChart, Scatter,
@@ -1644,6 +1645,14 @@ function DataSources({ status, reloadServer }) {
         <p className="note">{status}</p>
         <p className="note">These are static JSON exports written by your notebooks. Nothing here is a live cricket feed.</p>
       </Card>
+      <Card title="Ball-by-ball WPA · Match Impact Lab" sub="Batch 03A is a separate delivery-level export and is loaded directly by the Match Impact Lab.">
+        <div className="facts">
+          <p><b>Required file:</b> <code>ball_by_ball_wpa.csv</code></p>
+          <p><b>Place it here:</b> <code>dashboard/public/data/wpa/ball_by_ball_wpa.csv</code></p>
+          <p>The Match Impact Lab reads this CSV when the page opens. It does not replace Notebook 04 or Notebook 06, and it is not a live scoring feed.</p>
+          <p>Once the file is in place, open <b>Match Impact Lab</b> from the left navigation and refresh the page.</p>
+        </div>
+      </Card>
       <Card title="How to produce the files" sub="One cell at the end of each notebook">
         <ol className="facts steps">
           <li>Open notebooks 03, 04, 05 and 06 in the order you ran them and run the new last cell, <b>Export for the dashboard</b>. If the notebook is still open with its results in memory, only that cell needs to run.</li>
@@ -1668,6 +1677,7 @@ const MODULES = [
   { id: "players", label: "Player Impact", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0", c: Players, title: "Player Impact", sub: "Notebook 05: do playing XIs add signal?" },
   { id: "partnerships", label: "Partnership Intelligence", icon: "M12 3v18M3 12h18M7 7l10 10M17 7L7 17", c: PartnershipIntelligence, title: "Partnership Intelligence", sub: "Explore batting partnerships, pair performance and season trends" },
   { id: "player-intelligence", label: "Player Intelligence", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0", c: PlayerIntelligence, title: "Player Intelligence", sub: "All-season player profiles, performance and scouting" },
+  { id: "match-impact", label: "Match Impact Lab", icon: "M3 12h4l3-8 4 16 3-8h4", c: MatchImpactLab, title: "Match Impact Lab", sub: "Every delivery, every swing, every turning point" },
   { id: "explorer", label: "Data Explorer", icon: "M4 6h16M4 12h16M4 18h10", c: Explorer, title: "Data Explorer", sub: "Seasons, venues, teams and scoring by over" },
   { id: "models", label: "Model Cards", icon: "M4 5h16v14H4zM4 10h16M9 10v9", c: Models, title: "Model Cards", sub: "What each notebook built and where it stops" },
   { id: "method", label: "Data & Method", icon: "M12 3v18M3 12h18M6 6l12 12", c: Method, title: "Data & Method", sub: "How the evaluation is set up" },

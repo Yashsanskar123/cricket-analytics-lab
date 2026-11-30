@@ -24,4 +24,6 @@ dashboard/dist/
 
 # OS
 .DS_Store
-Thumbs.db
+Thumbs.db/dashboard/public/data/player_impact_v2.json
+/dashboard/public/data/player_impact_v2_backup.json
+/dashboard/public/data/player_impact_v2.json

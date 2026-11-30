@@ -1,0 +1,64 @@
+{
+  "eligible_matches": 1182,
+  "delivery_states": 286675,
+  "delivery_wpa_rows": 284311,
+  "seasons": [
+    "2008",
+    "2009",
+    "2010",
+    "2011",
+    "2012",
+    "2013",
+    "2014",
+    "2015",
+    "2016",
+    "2017",
+    "2018",
+    "2019",
+    "2020",
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025",
+    "2026"
+  ],
+  "validation_years": [
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025"
+  ],
+  "holdout_start": 2026,
+  "selected_models": {
+    "1": "logistic_regression",
+    "2": "logistic_regression"
+  },
+  "holdout_metrics": [
+    {
+      "innings": 1,
+      "model": "logistic_regression",
+      "log_loss": 0.6741720424521108,
+      "brier": 0.23748425330292658,
+      "accuracy": 0.6203546820286908,
+      "roc_auc": 0.7030835600044363,
+      "match_balanced_log_loss": 0.6710441261757214,
+      "n_matches": 70,
+      "n_states": 8853
+    },
+    {
+      "innings": 2,
+      "model": "logistic_regression",
+      "log_loss": 0.3500973689069378,
+      "brier": 0.11182232892170049,
+      "accuracy": 0.8367071524966262,
+      "roc_auc": 0.9497996351926976,
+      "match_balanced_log_loss": 0.33763869690610465,
+      "n_matches": 70,
+      "n_states": 8151
+    }
+  ],
+  "excluded_matches": 61,
+  "parse_errors": 0
+}

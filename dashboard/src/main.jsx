@@ -16,7 +16,7 @@ import { verdictOf, FUNNEL, OVERS, MODELS, FI_VAL_LL, FI_VAL_ACC, FI_HOLD_LL, FI
 
 import { f2s, f3s, pct, store, copyText, toCsv, usePalette, PalCtx, usePal, seriesColors, Chip, Seg, Card, Kpi, CopyBtn, VerdictChip, ChartTip, axisProps, Empty, SourceChip, Forest, GainMap, ByOver, Field, Num, Gauge } from "./ui.jsx";
 import PartnershipIntelligence from "./PartnershipIntelligence.jsx";
-
+import FirstInningsForecastWorkbench from "./FirstInningsForecastWorkbench.jsx";
 /* ---------- module: Overview ---------- */
 function Overview({ go }) {
   const pal = usePal();
@@ -779,6 +779,7 @@ function ScoreEngine({ go }) {
         {j.mae_holdout && <Seg value={scope} onChange={setScope} label="Scope" options={[{ value: "val", label: "Validation" }, { value: "hold", label: "Holdout" }]} />}</div>
 
       <SelectorBar opts={{}} go={go} />
+      <FirstInningsForecastWorkbench />
       {history.length === 0 && <ScoreMatchView go={go} />}
       <Card
         title="Historical match explorer"

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine } from "recharts";
 import { D, clamp, CHECK_OVERS } from "./lib.js";
 import { MetricInfo } from "./MetricProvenance.jsx";
@@ -31,10 +31,15 @@ function usePalette() {
   useEffect(() => {
     const f = () => setP(read());
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener ? mq.addEventListener("change", f) : mq.addListener(f);
+    const modernMq = typeof mq.addEventListener === "function";
+    if (modernMq) mq.addEventListener("change", f); else if (mq.addListener) mq.addListener(f);
     const mo = new MutationObserver(f); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     f();
-    return () => { mo.disconnect(); mq.removeEventListener && mq.removeEventListener("change", f); };
+    return () => {
+      mo.disconnect();
+      if (modernMq && mq.removeEventListener) mq.removeEventListener("change", f);
+      else if (mq.removeListener) mq.removeListener(f);
+    };
   }, []);
   return p;
 }
@@ -77,7 +82,13 @@ function Kpi({ label, value, note, tone }) {
 }
 function CopyBtn({ get, label = "Copy CSV" }) {
   const [done, setDone] = useState(false);
-  return <button className="btn ghost sm" onClick={() => { copyText(get()); setDone(true); setTimeout(() => setDone(false), 1400); }}>{done ? "Copied" : label}</button>;
+  const timer = useRef(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return <button className="btn ghost sm" onClick={() => {
+    copyText(get()); setDone(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { setDone(false); timer.current = null; }, 1400);
+  }}>{done ? "Copied" : label}</button>;
 }
 function VerdictChip({ v }) {
   return v === "better" ? <Chip tone="good">better</Chip> : v === "worse" ? <Chip tone="bad">worse</Chip> : <Chip tone="mute">noise</Chip>;

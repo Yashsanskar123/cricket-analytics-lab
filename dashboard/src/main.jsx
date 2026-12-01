@@ -1705,7 +1705,12 @@ function Palette({ open, setOpen, go, setTheme }) {
     { label: "Theme: light", run: () => setTheme("light") }, { label: "Theme: dark", run: () => setTheme("dark") }, { label: "Theme: match system", run: () => setTheme("system") },
     ...D.LIVE_DEMOS.map((d) => ({ label: "Load: " + d.name, run: () => { go("match-centre"); setTimeout(() => { window.__tab_mc && window.__tab_mc("sim"); setTimeout(() => window.__loadDemo && window.__loadDemo(d), 80); }, 50); } })),
   ].filter((i) => i.label.toLowerCase().includes(q.toLowerCase()));
-  useEffect(() => { if (open) { setQ(""); setIdx(0); setTimeout(() => inputRef.current && inputRef.current.focus(), 20); } }, [open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    setQ(""); setIdx(0);
+    const timer = setTimeout(() => inputRef.current && inputRef.current.focus(), 20);
+    return () => clearTimeout(timer);
+  }, [open]);
   if (!open) return null;
   const run = (i) => { if (i) { i.run(); setOpen(false); } };
   return (
@@ -1778,4 +1783,24 @@ function App() {
     </PalCtx.Provider>
   );
 }
-ReactDOM.createRoot(document.getElementById("root")).render(<MetricProvenanceProvider><SelectionProvider><App /></SelectionProvider></MetricProvenanceProvider>);
+class AppErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error, info) { console.error("Cricket Analytics Lab render error:", error, info); }
+  render() {
+    if (this.state.failed) return (
+      <main className="app-error" role="alert">
+        <div className="app-error-card">
+          <p className="workspace-eyebrow">CRICKET ANALYTICS LAB</p>
+          <h1>This view could not be displayed</h1>
+          <p>The application encountered an unexpected rendering error. Your exported data in the browser is not cleared.</p>
+          <button className="btn" onClick={() => window.location.reload()}>Reload application</button>
+        </div>
+      </main>
+    );
+    return this.props.children;
+  }
+}
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <AppErrorBoundary><MetricProvenanceProvider><SelectionProvider><App /></SelectionProvider></MetricProvenanceProvider></AppErrorBoundary>
+);

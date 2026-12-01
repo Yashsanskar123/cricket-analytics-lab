@@ -4,6 +4,7 @@ import {
   LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, Legend
 } from "recharts";
 import "./partnership-intelligence.css";
+import { MetricInfo } from "./MetricProvenance.jsx";
 
 const COLORS = ["#65e0bd", "#7aa7ff", "#f6bd60", "#c49bff", "#ff8e9e"];
 const PHASES = ["Powerplay", "Middle", "Death"];
@@ -14,7 +15,7 @@ const pct = (v) => v == null || !Number.isFinite(Number(v)) ? "—" : `${Number(
 const safe = (v, fallback = "—") => v == null || v === "" ? fallback : v;
 
 function Metric({ label, value, note, accent = false }) {
-  return <article className={`p2-metric ${accent ? "is-accent" : ""}`}><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</article>;
+  return <article className={`p2-metric ${accent ? "is-accent" : ""}`}><span>{label}<MetricInfo label={label} /></span><strong>{value}</strong>{note && <small>{note}</small>}</article>;
 }
 function Panel({ title, subtitle, action, children, className = "" }) {
   return <section className={`p2-panel ${className}`}><div className="p2-panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>{children}</section>;

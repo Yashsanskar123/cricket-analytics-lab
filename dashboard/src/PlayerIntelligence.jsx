@@ -5,6 +5,7 @@ import {
   PolarRadiusAxis, AreaChart, Area, PieChart, Pie, Cell,
 } from "recharts";
 import "./player-intelligence.css";
+import { MetricInfo } from "./MetricProvenance.jsx";
 
 const COLORS = ["#6C63FF", "#19B5A5", "#FF9F43", "#EC6090", "#4D9DE0", "#A78BFA"];
 const PHASES = ["Powerplay", "Middle", "Death"];
@@ -40,7 +41,7 @@ const metricValue = (player, key) => {
 };
 
 function MetricCard({ label, value, note, tone = "violet", suffix = "" }) {
-  return <div className={`pi-metric pi-tone-${tone}`}><span>{label}</span><strong>{value == null ? "—" : `${value}${suffix}`}</strong>{note && <small>{note}</small>}</div>;
+  return <div className={`pi-metric pi-tone-${tone}`}><span>{label}<MetricInfo label={label} /></span><strong>{value == null ? "—" : `${value}${suffix}`}</strong>{note && <small>{note}</small>}</div>;
 }
 function SectionTitle({ eyebrow, title, note, action }) {
   return <div className="pi-section-title"><div><span className="pi-eyebrow">{eyebrow}</span><h3>{title}</h3>{note && <p>{note}</p>}</div>{action}</div>;

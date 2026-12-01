@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine } from "recharts";
 import { D, clamp, CHECK_OVERS } from "./lib.js";
+import { MetricInfo } from "./MetricProvenance.jsx";
 
 /* Shared UI helpers (moved out of main.jsx unchanged so new modules can reuse them). */
 /* ---------- helpers ---------- */
@@ -68,7 +69,7 @@ function Card({ title, sub, right, children, className = "" }) {
 function Kpi({ label, value, note, tone }) {
   return (
     <div className="kpi">
-      <div className="kpi-l">{label}</div>
+      <div className="kpi-l">{label}<MetricInfo label={label} /></div>
       <div className={"kpi-v " + (tone ? "t-" + tone : "")}>{value}</div>
       {note && <div className="kpi-n">{note}</div>}
     </div>

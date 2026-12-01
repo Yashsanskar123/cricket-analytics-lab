@@ -6,6 +6,7 @@ import {
 import { loadWpaMatches, summarizePlayers } from "./wpaService.js";
 import { MD } from "./matchdata.js";
 import "./match-impact.css";
+import { MetricInfo } from "./MetricProvenance.jsx";
 
 const pct = (v, d = 1) => `${(Number(v || 0) * 100).toFixed(d)}%`;
 const signed = (v, d = 3) => `${v > 0 ? "+" : ""}${Number(v || 0).toFixed(d)}`;
@@ -13,7 +14,7 @@ const fmtDate = (s) => s ? new Date(`${s}T00:00:00`).toLocaleDateString("en-IN",
 const fmtOver = (d) => `${d.over}.${d.ballInOver}`;
 const impactTone = (v) => v > 0.00001 ? "positive" : v < -0.00001 ? "negative" : "neutral";
 
-function Metric({ label, value, detail, tone = "" }) { return <div className={`mi-metric ${tone}`}><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}</div>; }
+function Metric({ label, value, detail, tone = "" }) { return <div className={`mi-metric ${tone}`}><span>{label}<MetricInfo label={label} /></span><strong>{value}</strong>{detail && <small>{detail}</small>}</div>; }
 function Empty({ title, text }) { return <div className="mi-empty"><div className="mi-empty-mark">↗</div><b>{title}</b><p>{text}</p></div>; }
 function ProbabilityTip({ active, payload }) {
   if (!active || !payload?.length) return null;

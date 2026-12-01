@@ -17,6 +17,7 @@ import { verdictOf, FUNNEL, OVERS, MODELS, FI_VAL_LL, FI_VAL_ACC, FI_HOLD_LL, FI
 import { f2s, f3s, pct, store, copyText, toCsv, usePalette, PalCtx, usePal, seriesColors, Chip, Seg, Card, Kpi, CopyBtn, VerdictChip, ChartTip, axisProps, Empty, SourceChip, Forest, GainMap, ByOver, Field, Num, Gauge } from "./ui.jsx";
 import PartnershipIntelligence from "./PartnershipIntelligence.jsx";
 import FirstInningsForecastWorkbench from "./FirstInningsForecastWorkbench.jsx";
+import { MetricProvenanceProvider } from "./MetricProvenance.jsx";
 /* ---------- module: Overview ---------- */
 function Overview({ go }) {
   const pal = usePal();
@@ -1684,6 +1685,16 @@ const MODULES = [
   { id: "method", label: "Data & Method", icon: "M12 3v18M3 12h18M6 6l12 12", c: Method, title: "Data & Method", sub: "How the evaluation is set up" },
   { id: "data", label: "Connect data", icon: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3", c: DataSources, title: "Connect data", sub: "Load your notebook exports" },
 ];
+
+const WORKSPACES = [
+  { id: "command", label: "Command Centre", description: "Executive overview and current analytical pulse", pages: ["overview"] },
+  { id: "match", label: "Match Intelligence", description: "Historical match analysis, replay, forecasting and impact", pages: ["match-centre", "par-lab", "replays", "score", "winprob", "match-impact"] },
+  { id: "player", label: "Player Intelligence", description: "Player discovery, evaluation and recruitment", pages: ["player-intelligence", "players"] },
+  { id: "team", label: "Team & Tactical", description: "Partnership and team-level performance intelligence", pages: ["partnerships"] },
+  { id: "advanced", label: "Advanced Analytics", description: "Model evidence, exploration and methodology", pages: ["evidence", "explorer", "models", "method"] },
+  { id: "platform", label: "Data & Platform", description: "Data ingestion, exports and platform operations", pages: ["data"] },
+];
+const WORKSPACE_BY_PAGE = Object.fromEntries(WORKSPACES.flatMap((w) => w.pages.map((id) => [id, w.id])));
 function Icon({ d }) { return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>; }
 
 function Palette({ open, setOpen, go, setTheme }) {
@@ -1731,6 +1742,8 @@ function App() {
     window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
   }, []);
   const M = MODULES.find((m) => m.id === mod) || MODULES[0];
+  const activeWorkspaceId = WORKSPACE_BY_PAGE[M.id] || "command";
+  const activeWorkspace = WORKSPACES.find((w) => w.id === activeWorkspaceId) || WORKSPACES[0];
   const Cmp = M.c;
   const nextTheme = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
   const nLive = Object.keys(D.live).length;
@@ -1740,7 +1753,10 @@ function App() {
         <aside className="side">
           <div className="brand"><span className="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M5.5 8.5c3 1.5 3 6.5 0 8M18.5 8.5c-3 1.5-3 6.5 0 8" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg></span>
             <div><b>Cricket Analytics Lab</b><small>IPL {D.seasons[0]}–{D.seasons[1]}</small></div></div>
-          <nav aria-label="Modules">{MODULES.map((m) => <a key={m.id} href={"#" + m.id} className={m.id === mod ? "on" : ""} onClick={(e) => { e.preventDefault(); go(m.id); }}><Icon d={m.icon} />{m.label}</a>)}</nav>
+          <nav aria-label="Workspaces">{WORKSPACES.map((w) => <section className="nav-workspace" key={w.id}>
+            <div className={"nav-workspace-label" + (w.id === activeWorkspaceId ? " active" : "")}>{w.label}</div>
+            {w.pages.map((id) => { const m = MODULES.find((x) => x.id === id); return m ? <a key={m.id} href={"#" + m.id} className={m.id === mod ? "on" : ""} aria-current={m.id === mod ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(m.id); }}><Icon d={m.icon} /><span>{m.label}</span></a> : null; })}
+          </section>)}</nav>
           <div className="side-f">
             <button className="btn ghost sm full" onClick={() => setPalOpen(true)}>Search <kbd>Ctrl K</kbd></button>
             <button className="btn ghost sm full" onClick={() => setTheme(nextTheme)}>Theme: {theme}</button>
@@ -1748,7 +1764,7 @@ function App() {
         </aside>
         <main className="main">
           <header className="top">
-            <div><h1>{M.title}</h1><p>{M.sub}</p></div>
+            <div><div className="workspace-eyebrow">{activeWorkspace.label}</div><h1>{M.title}</h1><p>{M.sub}</p></div>
             <div className="top-r">
               <button className="chip-btn" onClick={() => go("data")} title="Connect data">{nLive ? <Chip tone="good">{nLive} of {FILES.length} exports loaded</Chip> : <Chip tone="warn">Sample numbers</Chip>}</button>
               <Chip tone="mute">Holdout 2026 · {D.holdN} matches</Chip>
@@ -1762,4 +1778,4 @@ function App() {
     </PalCtx.Provider>
   );
 }
-ReactDOM.createRoot(document.getElementById("root")).render(<SelectionProvider><App /></SelectionProvider>);
+ReactDOM.createRoot(document.getElementById("root")).render(<MetricProvenanceProvider><SelectionProvider><App /></SelectionProvider></MetricProvenanceProvider>);

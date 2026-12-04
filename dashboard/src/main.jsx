@@ -16,6 +16,7 @@ import { verdictOf, FUNNEL, OVERS, MODELS, FI_VAL_LL, FI_VAL_ACC, FI_HOLD_LL, FI
 
 import { f2s, f3s, pct, store, copyText, toCsv, usePalette, PalCtx, usePal, seriesColors, Chip, Seg, Card, Kpi, CopyBtn, VerdictChip, ChartTip, axisProps, Empty, SourceChip, Forest, GainMap, ByOver, Field, Num, Gauge } from "./ui.jsx";
 import PartnershipIntelligence from "./PartnershipIntelligence.jsx";
+import TeamTacticalIntelligence from "./TeamTacticalIntelligence.jsx";
 import FirstInningsForecastWorkbench from "./FirstInningsForecastWorkbench.jsx";
 import { MetricProvenanceProvider } from "./MetricProvenance.jsx";
 /* ---------- module: Overview ---------- */
@@ -1678,6 +1679,7 @@ const MODULES = [
   { id: "evidence", label: "Model Evidence", icon: "M5 3v18h16M9 15l3-4 3 3 4-6", c: Evidence, title: "Model Evidence", sub: "Notebook 06 results with intervals" },
   { id: "players", label: "Player Impact", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0", c: Players, title: "Player Impact", sub: "Notebook 05: do playing XIs add signal?" },
   { id: "partnerships", label: "Partnership Intelligence", icon: "M12 3v18M3 12h18M7 7l10 10M17 7L7 17", c: PartnershipIntelligence, title: "Partnership Intelligence", sub: "Explore batting partnerships, pair performance and season trends" },
+  { id: "team-tactics", label: "Squad & Tactical Lab", icon: "M3 7h18M3 12h18M3 17h18M7 3v18M17 3v18", c: TeamTacticalIntelligence, title: "Squad & Tactical Lab", sub: "Squad composition, XI optimisation, batting order and bowling allocation" },
   { id: "player-intelligence", label: "Player Intelligence", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0", c: PlayerIntelligence, title: "Player Intelligence", sub: "All-season player profiles, performance and scouting" },
   { id: "match-impact", label: "Match Impact Lab", icon: "M3 12h4l3-8 4 16 3-8h4", c: MatchImpactLab, title: "Match Impact Lab", sub: "Every delivery, every swing, every turning point" },
   { id: "explorer", label: "Data Explorer", icon: "M4 6h16M4 12h16M4 18h10", c: Explorer, title: "Data Explorer", sub: "Seasons, venues, teams and scoring by over" },
@@ -1690,7 +1692,7 @@ const WORKSPACES = [
   { id: "command", label: "Command Centre", description: "Executive overview and current analytical pulse", pages: ["overview"] },
   { id: "match", label: "Match Intelligence", description: "Historical match analysis, replay, forecasting and impact", pages: ["match-centre", "par-lab", "replays", "score", "winprob", "match-impact"] },
   { id: "player", label: "Player Intelligence", description: "Player discovery, evaluation and recruitment", pages: ["player-intelligence", "players"] },
-  { id: "team", label: "Team & Tactical", description: "Partnership and team-level performance intelligence", pages: ["partnerships"] },
+  { id: "team", label: "Team & Tactical", description: "Partnership, squad and team-level performance intelligence", pages: ["partnerships", "team-tactics"] },
   { id: "advanced", label: "Advanced Analytics", description: "Model evidence, exploration and methodology", pages: ["evidence", "explorer", "models", "method"] },
   { id: "platform", label: "Data & Platform", description: "Data ingestion, exports and platform operations", pages: ["data"] },
 ];

@@ -5,12 +5,10 @@ import {
   PolarRadiusAxis, AreaChart, Area, PieChart, Pie, Cell,
 } from "recharts";
 import "./player-intelligence.css";
-import { MetricInfo } from "./MetricProvenance.jsx";
 
 const COLORS = ["#6C63FF", "#19B5A5", "#FF9F43", "#EC6090", "#4D9DE0", "#A78BFA"];
 const PHASES = ["Powerplay", "Middle", "Death"];
 const fmt = (v, d = 1) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d);
-const fmtDiff = (a, b, d = 1) => a == null || b == null || !Number.isFinite(Number(a)) || !Number.isFinite(Number(b)) ? "—" : `${Number(a)-Number(b)>0?"+":""}${(Number(a)-Number(b)).toFixed(d)}`;
 const num = (v) => Number(v || 0);
 const compact = (v) => num(v).toLocaleString("en-IN");
 const safePct = (v) => v == null ? "—" : `${fmt(v, 0)}%`;
@@ -35,22 +33,14 @@ const metricLabel = (key) => ({
   "batting.dot_pct": "Batting dot-ball rate", "batting.boundary_pct": "Boundary rate",
   "bowling.economy": "Bowling economy", "bowling.average": "Bowling average",
   "bowling.strike_rate": "Bowling strike rate", "bowling.dot_pct": "Bowling dot-ball rate",
-  bat_average: "Batting average", bat_sr: "Batting strike rate", boundary_pct: "Boundary rate",
-  avg_position: "Typical batting position", powerplay_bat_sr: "Powerplay strike rate",
-  middle_bat_sr: "Middle-over strike rate", death_bat_sr: "Death-over strike rate",
-  bowl_economy: "Bowling economy", bowl_average: "Bowling average", bowl_sr: "Bowling strike rate",
-  bowl_dot_pct: "Bowling dot-ball rate", powerplay_bowl_economy: "Powerplay economy",
-  middle_bowl_economy: "Middle-over economy", death_bowl_economy: "Death-over economy",
-  powerplay_bowl_wickets_per_4: "Powerplay wicket rate", middle_bowl_wickets_per_4: "Middle-over wicket rate",
-  death_bowl_wickets_per_4: "Death-over wicket rate",
-}[key] || key.replace(/[._]/g, " ").replace(/\b\w/g, x => x.toUpperCase()));
+}[key] || key);
 const metricValue = (player, key) => {
   const [section, field] = key.split(".");
   return player?.[section]?.[field];
 };
 
 function MetricCard({ label, value, note, tone = "violet", suffix = "" }) {
-  return <div className={`pi-metric pi-tone-${tone}`}><span>{label}<MetricInfo label={label} /></span><strong>{value == null ? "—" : `${value}${suffix}`}</strong>{note && <small>{note}</small>}</div>;
+  return <div className={`pi-metric pi-tone-${tone}`}><span>{label}</span><strong>{value == null ? "—" : `${value}${suffix}`}</strong>{note && <small>{note}</small>}</div>;
 }
 function SectionTitle({ eyebrow, title, note, action }) {
   return <div className="pi-section-title"><div><span className="pi-eyebrow">{eyebrow}</span><h3>{title}</h3>{note && <p>{note}</p>}</div>{action}</div>;
@@ -61,8 +51,6 @@ function EmptyState({ title, detail }) {
 
 export default function PlayerIntelligence() {
   const [data, setData] = useState(null);
-  const [mlData, setMlData] = useState(null);
-  const [mlError, setMlError] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [season, setSeason] = useState("all");
@@ -76,15 +64,6 @@ export default function PlayerIntelligence() {
   const [teamName, setTeamName] = useState("");
   const [teamSeason, setTeamSeason] = useState("all");
   const [showAllPlayers, setShowAllPlayers] = useState(false);
-  const [recruitMode, setRecruitMode] = useState("like_for_like");
-  const [recruitCandidateId, setRecruitCandidateId] = useState("");
-
-  useEffect(() => {
-    fetch("/data/scouting_ml.json", { cache: "no-store" })
-      .then(r => { if (!r.ok) throw new Error("Scouting ML export not found. Run python ml/train_scouting_models.py"); return r.json(); })
-      .then(setMlData)
-      .catch(e => setMlError(e.message));
-  }, []);
 
   useEffect(() => {
     fetch("/data/player_intelligence.json", { cache: "no-store" })
@@ -124,29 +103,9 @@ export default function PlayerIntelligence() {
   const bat = selectedStats.batting, bowl = selectedStats.bowling;
   const comparePlayers = compareIds.map(id => players.find(p => p.id === id)).filter(Boolean);
   const target = players.find(p => p.id === targetId) || selected;
-  const targetMl = mlData?.players?.[target?.id];
-  const targetArchetype = targetMl?.ml_archetype;
-  const recruitmentV2 = targetMl?.recruitment_v2;
-  const targetCandidates = recruitMode === "tactical_alternatives" ? (recruitmentV2?.tactical_alternatives || []) : (recruitmentV2?.like_for_like || targetMl?.recruitment_candidates || target?.recruitment?.replacement_candidates || []);
-  const orderedTargetCandidates = targetCandidates;
-  const selectedRecruitCandidate = players.find(p => p.id === recruitCandidateId) || null;
-  const selectedRecruitEvidence = targetCandidates.find(p => p.player_id === selectedRecruitCandidate?.id) || null;
-  const archetypeCatalogue = useMemo(() => {
-    const groups = new Map();
-    Object.values(mlData?.players || {}).forEach(profile => {
-      const assignments = Object.values(profile?.ml_archetypes || (profile?.ml_archetype ? {[profile.ml_archetype.discipline]: profile.ml_archetype} : {}));
-      assignments.forEach(a => {
-        const key = `${a.discipline}-${a.cluster_id}`;
-        const item = groups.get(key) || { discipline:a.discipline, cluster_id:a.cluster_id, archetype:a.archetype, count:0 };
-        item.count += 1; groups.set(key,item);
-      });
-    });
-    return [...groups.values()].sort((a,b)=>a.discipline.localeCompare(b.discipline)||a.cluster_id-b.cluster_id);
-  }, [mlData]);
-  const selectedMl = mlData?.players?.[selected?.id] || null;
+  const targetCandidates = target?.recruitment?.replacement_candidates || [];
   const teamOptions = [...new Set(teamSquads.map(x => x.team))].sort();
   const selectedTeamRows = teamSquads.filter(x => (!teamName || x.team === teamName) && (teamSeason === "all" || String(x.season) === String(teamSeason)));
-  const historicalSquad = selectedTeamRows.find(x => x.team === teamName && String(x.season) === String(teamSeason)) || null;
   const selectedPhases = PHASES.map(phase => {
     const rows = phaseRows.filter(x => x.player_id === selected?.id && x.phase === phase && (season === "all" || String(x.season) === String(season)));
     const battingRuns = rows.reduce((a, x) => a + num(x.batting?.runs), 0);
@@ -180,6 +139,56 @@ export default function PlayerIntelligence() {
       dismissals: rows.reduce((a, x) => a + num(x.dismissals), 0),
       balls: rows.reduce((a, x) => a + num(x.balls), 0) };
   });
+  // Evidence-led batter exploitation: compare phase/matchup outcomes with this batter's
+  // own selected-scope baseline. No line/length, handedness or bowling-style inference.
+  const exploitation = useMemo(() => {
+    const battingPhaseRows = phaseRows.filter(x => x.player_id === selected?.id &&
+      (season === "all" || String(x.season) === String(season)));
+    const phaseStats = PHASES.map(phase => {
+      const rows = battingPhaseRows.filter(x => x.phase === phase);
+      const balls = rows.reduce((a, x) => a + num(x.batting?.balls), 0);
+      const runs = rows.reduce((a, x) => a + num(x.batting?.runs), 0);
+      const dots = rows.reduce((a, x) => a + num(x.batting?.dot_balls), 0);
+      const dismissals = rows.reduce((a, x) => a + num(x.batting?.dismissals), 0);
+      return { phase, balls, runs, dots, dismissals, strikeRate: balls ? runs * 100 / balls : null,
+        dotPct: balls ? dots * 100 / balls : null };
+    });
+    const totalBalls = phaseStats.reduce((a, x) => a + x.balls, 0);
+    const totalRuns = phaseStats.reduce((a, x) => a + x.runs, 0);
+    const baselineSR = totalBalls ? totalRuns * 100 / totalBalls : null;
+    const vulnerabilities = phaseStats.map(x => ({ ...x,
+      srDelta: baselineSR != null && x.strikeRate != null ? x.strikeRate - baselineSR : null,
+      evidence: x.balls >= 60 ? "Stronger sample" : x.balls >= 30 ? "Exploratory sample" : "Insufficient sample",
+      flagged: x.balls >= 30 && baselineSR > 0 && x.strikeRate <= baselineSR * 0.85
+    }));
+    const batterMatchups = (season === "all" ? careerMatchups : seasonMatchups.filter(x => String(x.season) === String(season)))
+      .filter(x => x.batter_id === selected?.id);
+    const threats = batterMatchups.map(x => ({ ...x,
+      dismissalRate: x.balls ? num(x.dismissals) * 100 / num(x.balls) : 0,
+      suppression: baselineSR != null && baselineSR > 0 && x.strike_rate != null ? (baselineSR - x.strike_rate) / baselineSR * 100 : 0
+    })).filter(x => num(x.balls) >= 20 && (num(x.dismissals) >= 2 || x.suppression >= 20))
+      .sort((a, b) => b.dismissalRate - a.dismissalRate || b.suppression - a.suppression).slice(0, 8);
+    const phaseThreats = phaseMatchupRows.filter(x => x.batter_id === selected?.id).reduce((acc, x) => {
+      const key = `${x.bowler_id}::${x.phase}`;
+      if (!acc[key]) acc[key] = { bowler_id: x.bowler_id, bowler: x.bowler, phase: x.phase, balls: 0, runs: 0, dismissals: 0, dots: 0, dismissal_types: {} };
+      const row = acc[key]; row.balls += num(x.balls); row.runs += num(x.runs); row.dismissals += num(x.dismissals); row.dots += num(x.dot_balls);
+      Object.entries(x.dismissal_types || {}).forEach(([kind, count]) => { row.dismissal_types[kind] = (row.dismissal_types[kind] || 0) + num(count); });
+      return acc;
+    }, {});
+    const phaseThreatList = Object.values(phaseThreats).map(x => {
+      const baseline = phaseStats.find(p => p.phase === x.phase);
+      const sr = x.balls ? x.runs * 100 / x.balls : null;
+      return { ...x, strike_rate: sr, dot_pct: x.balls ? x.dots * 100 / x.balls : null,
+        suppression: baseline?.strikeRate > 0 && sr != null ? (baseline.strikeRate - sr) / baseline.strikeRate * 100 : 0,
+        dismissalRate: x.balls ? x.dismissals * 100 / x.balls : 0 };
+    }).filter(x => x.balls >= 12 && (x.dismissals >= 1 || x.suppression >= 20))
+      .sort((a, b) => b.dismissalRate - a.dismissalRate || b.suppression - a.suppression).slice(0, 10);
+    const dismissalTypes = phaseMatchupRows.filter(x => x.batter_id === selected?.id).reduce((acc, x) => {
+      Object.entries(x.dismissal_types || {}).forEach(([kind, count]) => { acc[kind] = (acc[kind] || 0) + num(count); });
+      return acc;
+    }, {});
+    return { phaseStats, vulnerabilities, baselineSR, threats, phaseThreatList, dismissalTypes };
+  }, [phaseRows, phaseMatchups, phaseMatchupRows, careerMatchups, seasonMatchups, selected?.id, season]);
 
   const toggleCompare = (id) => setCompareIds(old => old.includes(id) ? old.filter(x => x !== id) : old.length < 4 ? [...old, id] : [...old.slice(1), id]);
   const kpis = [
@@ -266,70 +275,64 @@ export default function PlayerIntelligence() {
           <div className="pi-chart"><ResponsiveContainer><PieChart><Pie data={[{name:"Fours",value:num(bat.fours)},{name:"Sixes",value:num(bat.sixes)},{name:"Other runs",value:Math.max(0,num(bat.runs)-4*num(bat.fours)-6*num(bat.sixes))}]} dataKey="value" nameKey="name" innerRadius={55} outerRadius={86} paddingAngle={3}><Cell fill="#6C63FF"/><Cell fill="#FF9F43"/><Cell fill="#D9DCE8"/></Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div>
         </div>
       </div>
-      <div className="pi-profile-ledger pi-panel">
-        <SectionTitle eyebrow="SEASON LEDGER" title="The numbers behind the journey" note="Season-level batting and bowling output from the player intelligence export. Select a season to apply it to the profile context." action={season !== "all" ? <button className="pi-quiet-btn" onClick={() => setSeason("all")}>Show career</button> : null}/>
-        <div className="pi-ledger-wrap"><table className="pi-ledger"><thead><tr><th>Season</th><th>Matches*</th><th>Runs</th><th>Average</th><th>Strike rate</th><th>Wickets</th><th>Economy</th><th>4s / 6s</th></tr></thead><tbody>
-          {selectedStats.seasons.slice().sort((a,b)=>Number(b.season)-Number(a.season)).map(row=><tr key={row.season} className={String(season)===String(row.season)?"is-current":""} onClick={()=>setSeason(String(row.season))} title={`Filter profile to IPL ${row.season}`}><td><button type="button">{row.season}</button></td><td>{row.batting?.innings ?? "—"}</td><td>{compact(row.batting?.runs)}</td><td>{fmt(row.batting?.average,2)}</td><td>{fmt(row.batting?.strike_rate,1)}</td><td>{compact(row.bowling?.wickets)}</td><td>{fmt(row.bowling?.economy,2)}</td><td>{compact(row.batting?.fours)} / {compact(row.batting?.sixes)}</td></tr>)}
-        </tbody></table></div>
-        <p className="pi-ledger-foot">*The export provides batting innings rather than a universal player appearance count in this table. A missing value is shown as —, not treated as zero.</p>
-      </div>
-      <div className="pi-profile-insight-grid">
-        <div className="pi-panel"><SectionTitle eyebrow="PHASE OUTPUT" title="Phase rate card" note="Rates are calculated from the phase split records available for the selected context."/><div className="pi-phase-rate-grid">{selectedPhases.map(x=><article key={x.phase}><b>{x.phase}</b><span>{compact(x.runs)} <small>runs</small></span><strong>{fmt(x.strikeRate,1)} <small>batting SR</small></strong><em>{compact(x.wickets)} <small>wickets</small></em><small>{fmt(x.economy,2)} bowling economy</small></article>)}</div></div>
-        <div className="pi-panel"><SectionTitle eyebrow="ROLE-RELATIVE READOUT" title="Standout percentile signals" note="Highest and lowest available peer percentiles; descriptive, not a forecast."/><div className="pi-signal-list">{Object.entries(selected.peer_percentiles||{}).length ? [...Object.entries(selected.peer_percentiles).sort((a,b)=>Number(b[1])-Number(a[1])).slice(0,2).map(([key,value])=>({key,value,kind:"Higher relative standing"})),...Object.entries(selected.peer_percentiles).sort((a,b)=>Number(a[1])-Number(b[1])).slice(0,2).map(([key,value])=>({key,value,kind:"Lower relative standing"}))].map((x,i)=><div key={`${x.key}-${i}`}><span>{x.kind}</span><b>{metricLabel(x.key)}</b><strong>{fmt(x.value,0)}th</strong></div>) : <EmptyState title="Peer signals unavailable" detail="The export has no eligible peer percentile values for this player."/>}</div></div>
-      </div>
     </section> : <EmptyState title="Choose a player" detail="Select a player from Discover to open their profile."/>)}
 
     {view === "compare" && <section className="pi-view">
       <SectionTitle eyebrow="COMPARISON LAB" title="Compare players on equal terms" note="Add up to four players from Discover. Percentiles are role-aware, so each player is assessed against their own peer group." action={<button className="pi-quiet-btn" onClick={() => setCompareIds([])}>Clear selection</button>}/>
       <div className="pi-compare-picker">{players.filter(p => compareIds.includes(p.id)).map(p => <span key={p.id}>{p.name}<button onClick={() => toggleCompare(p.id)}>×</button></span>)}<small>{compareIds.length}/4 selected · Add players using the + button on discovery cards.</small></div>
       {comparePlayers.length >= 2 ? <div className="pi-compare-layout"><div className="pi-panel"><SectionTitle eyebrow="ROLE-AWARE METRICS" title="Peer percentile comparison" note="100 means higher within the player's own inferred role group."/><div className="pi-chart pi-chart-tall"><ResponsiveContainer><BarChart data={compareMetrics} layout="vertical" margin={{left:20,right:20}}><CartesianGrid strokeDasharray="3 3" stroke="var(--pi-grid)"/><XAxis type="number" domain={[0,100]}/><YAxis type="category" dataKey="metric" width={125} tick={{fontSize:10}}/><Tooltip/><Legend/>{comparePlayers.map((p,i)=><Bar key={p.id} dataKey={p.name} fill={COLORS[i%COLORS.length]} radius={[0,5,5,0]}/>)}</BarChart></ResponsiveContainer></div></div><div className="pi-compare-cards">{comparePlayers.map((p,i)=>{const st=getStats(p,season);return <div className="pi-compare-card" key={p.id} style={{"--player-color":COLORS[i%COLORS.length]}}><div className="pi-compare-card-top"><span className="pi-avatar">{initials(p.name)}</span><button onClick={()=>toggleCompare(p.id)}>×</button></div><b>{p.name}</b><small>{p.role}</small><strong>{compact(st.batting.runs)} <em>runs</em></strong><div>Avg {fmt(st.batting.average,1)} · SR {fmt(st.batting.strike_rate,1)}</div><div>{compact(st.bowling.wickets)} wkts · Econ {fmt(st.bowling.economy,2)}</div></div>})}</div></div> : <EmptyState title="Build your comparison" detail="Go to Discover and add at least two players. You can compare up to four at once."/>}
-
-      {comparePlayers.length >= 2 && <div className="pi-panel pi-compare-matrix"><SectionTitle eyebrow="RAW OUTPUT MATRIX" title="Compare the underlying numbers" note="Raw totals and rates are shown alongside role-relative percentiles. Different roles and workloads are not directly interchangeable."/><div className="pi-ledger-wrap"><table className="pi-ledger"><thead><tr><th>Player</th><th>Role</th><th>Runs</th><th>Bat avg</th><th>Bat SR</th><th>Wickets</th><th>Bowl econ</th><th>Matches</th></tr></thead><tbody>{comparePlayers.map(p=>{const st=getStats(p,season);return <tr key={p.id}><td>{p.name}</td><td>{p.role}</td><td>{compact(st.batting.runs)}</td><td>{fmt(st.batting.average,2)}</td><td>{fmt(st.batting.strike_rate,1)}</td><td>{compact(st.bowling.wickets)}</td><td>{fmt(st.bowling.economy,2)}</td><td>{compact(p.matches)}</td></tr>})}</tbody></table></div><p className="pi-ledger-foot">Percentiles are role-relative; raw totals depend on opportunities, appearances and role workload. Use the two views together rather than ranking unlike roles by a single raw total.</p></div>}
     </section>}
 
     {view === "scouting" && (selected ? <section className="pi-view">
       <SectionTitle eyebrow="SCOUTING REPORT" title="Turn performance into a player story" note="Evidence-led archetypes, strengths and development areas based on career output and role-matched percentiles." action={<button className="pi-secondary-btn" onClick={()=>setView("profile")}>← Back to profile</button>}/>
       <div className="pi-scout-hero"><div className="pi-avatar pi-avatar-large">{initials(selected.name)}</div><div><span className={`pi-role-pill role-${selected.role.toLowerCase().replace(/[^a-z]+/g,"-")}`}>{selected.role}</span><h3>{selected.name}</h3><p>{selected.scouting?.basis || "Descriptive profile from career statistics."}</p></div></div>
-      <div className="pi-ml-grid">
-        <div className="pi-panel pi-ml-panel"><SectionTitle eyebrow="MACHINE-LEARNED ARCHETYPE" title="Data-discovered playing profile" note="Unsupervised role-specific clustering from career and phase features. Signals show cluster-centre deviations in standard deviations; descriptive, not a talent grade."/>
-          {Object.keys(selectedMl?.ml_archetypes || (selectedMl?.ml_archetype ? {[selectedMl.ml_archetype.discipline]: selectedMl.ml_archetype} : {})).length ? Object.values(selectedMl?.ml_archetypes || {[selectedMl.ml_archetype.discipline]: selectedMl.ml_archetype}).map(archetype => <div className="pi-ml-archetype-block" key={archetype.discipline}><div className="pi-ml-archetype"><span>{archetype.discipline} cluster {archetype.cluster_id + 1}</span><b>{archetype.archetype}</b><small>{archetype.confidence_note}</small></div><div className="pi-ml-signals">{Object.entries(archetype.signals || {}).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,4).map(([k,v])=><div key={k}><span>{metricLabel(k)}</span><b>{v > 0 ? "+" : ""}{fmt(v,2)} SD</b></div>)}</div></div>) : <EmptyState title="No model archetype available" detail={mlError || "This player did not meet the model's minimum workload and data-coverage requirements."}/>}
-        </div>
-        <div className="pi-panel pi-ml-panel"><SectionTitle eyebrow="NEXT-SEASON OUTLOOK" title="Conditional performance estimates" note={`Based on evidence through ${mlData?.meta?.current_season || "the latest indexed season"}. Assumes participation in the following season.`}/>
-          {selectedMl?.forecasts && Object.keys(selectedMl.forecasts).length ? <><div className="pi-forecast-grid">{Object.entries(selectedMl.forecasts).map(([key,item])=>{const evidence=mlData?.meta?.forecast_models?.[key];return <article key={key}><span>{({batting_strike_rate:"Batting strike rate",batting_runs_per_innings:"Runs per innings",bowling_economy:"Bowling economy",bowling_wickets_per_4_overs:"Wickets / 4 overs"})[key] || key}</span><b>{fmt(item.estimate,2)}</b><small>{item.target_season} estimate · {item.status === "model_estimate" ? item.trained_model : "Median baseline"}</small>{evidence?.holdout_metrics && <small>2026 holdout MAE {fmt(evidence.holdout_metrics.candidate_mae,2)} · n={evidence.holdout_metrics.n}</small>}</article>})}</div><p className="pi-model-caveat">Point estimates only; no player-level prediction interval is supplied. Holdout MAE is a population-level error measure, not an individual confidence range.</p></> : <EmptyState title="No eligible forecast" detail="A player needs sufficient latest-season batting or bowling workload to receive a next-season estimate."/>}
-        </div>
-      </div>
-      <div className="pi-panel pi-archetype-catalog"><SectionTitle eyebrow="ARCHETYPE LANDSCAPE" title="Discovered playing profiles" note="Exploratory groups across eligible players. Low silhouette values indicate substantial overlap; cluster sizes are not quality rankings or definitive cricketing roles."/><div className="pi-archetype-counts">{(mlData?.meta?.archetype_models || []).map(model=><div key={model.discipline}><b>{model.discipline}</b><strong>{model.clusters}</strong><small>clusters · {model.eligible_players} eligible profiles · silhouette {fmt(model.silhouette_score,3)}</small></div>)}</div><div className="pi-archetype-directory">{archetypeCatalogue.map(a=><div key={`${a.discipline}-${a.cluster_id}`}><span>{a.discipline} · {a.cluster_id+1}</span><b>{a.archetype}</b><small>{a.count} assigned profiles</small></div>)}</div></div>
-      <div className="pi-scout-grid"><div className="pi-panel"><SectionTitle eyebrow="CAREER PROFILE TAGS" title="What kind of player?" note="Descriptive tags from the source scouting export; separate from the unsupervised ML clusters above."/><div className="pi-chip-cloud">{(selected.scouting?.archetypes || []).length ? selected.scouting.archetypes.map(x=><span className="pi-archetype" key={x}>✦ {x}</span>) : <EmptyState title="No archetype assigned" detail="The player does not currently meet a defined workload and performance threshold."/>}</div></div>
+      <div className="pi-scout-grid"><div className="pi-panel"><SectionTitle eyebrow="PLAYER ARCHETYPES" title="What kind of player?"/><div className="pi-chip-cloud">{(selected.scouting?.archetypes || []).length ? selected.scouting.archetypes.map(x=><span className="pi-archetype" key={x}>✦ {x}</span>) : <EmptyState title="No archetype assigned" detail="The player does not currently meet a defined workload and performance threshold."/>}</div></div>
         <div className="pi-panel"><SectionTitle eyebrow="RELATIVE STRENGTHS" title="Where they stand out"/><div className="pi-insight-list good">{(selected.scouting?.strengths || []).length ? selected.scouting.strengths.map(x=><div key={x}><b>↗</b><span>{metricLabel(x)}</span><strong>{fmt(selected.peer_percentiles?.[x],0)}th percentile</strong></div>) : <EmptyState title="No standout percentile flags" detail="No metric currently crosses the 75th percentile threshold."/>}</div></div>
         <div className="pi-panel"><SectionTitle eyebrow="DEVELOPMENT SIGNALS" title="Areas to investigate"/><div className="pi-insight-list watch">{(selected.scouting?.development_areas || []).length ? selected.scouting.development_areas.map(x=><div key={x}><b>↘</b><span>{metricLabel(x)}</span><strong>{fmt(selected.peer_percentiles?.[x],0)}th percentile</strong></div>) : <EmptyState title="No low-percentile flags" detail="No metric currently falls at or below the 25th percentile."/>}</div></div>
-        <div className="pi-panel"><SectionTitle eyebrow="SIMILAR PLAYER FINDER" title="Players with a similar profile" note="Role-matched statistical analogues ranked by distance across shared peer-percentile metrics; lower distance means closer percentile profiles, not tactical equivalence."/><div className="pi-similar-list">{(selected.similar_players || []).map((p,i)=>{const peer=players.find(x=>x.id===p.player_id);const sharedKeys=Object.keys(selected.peer_percentiles||{}).filter(k=>peer?.peer_percentiles?.[k]!=null);return <button key={p.player_id} onClick={()=>{setSelectedId(p.player_id);setView("profile");}}><span className="pi-similar-rank">0{i+1}</span><span><b>{p.name}</b><small>{p.role} · {p.shared_metrics} shared metrics</small><small>{sharedKeys.map(metricLabel).join(" · ")}</small></span><strong>{fmt(p.similarity_distance,1)}<small>distance ↓</small></strong><em>View ↗</em></button>})}{!(selected.similar_players || []).length && <EmptyState title="No similar profiles available" detail="The role group needs comparable percentile dimensions."/>}</div><p className="pi-model-caveat">Similarity uses the existing role-peer percentile dimensions in the player export. It is a descriptive comparison, not a recruitment recommendation or a trained similarity model.</p></div></div>
+        <div className="pi-panel"><SectionTitle eyebrow="SIMILAR PLAYER FINDER" title="Players with a similar profile"/><div className="pi-similar-list">{(selected.similar_players || []).map((p,i)=><button key={p.player_id} onClick={()=>{setSelectedId(p.player_id);setView("profile");}}><span className="pi-similar-rank">0{i+1}</span><span><b>{p.name}</b><small>{p.role} · {p.shared_metrics} shared metrics</small></span><strong>{fmt(p.similarity_distance,1)}</strong><em>View ↗</em></button>)}{!(selected.similar_players || []).length && <EmptyState title="No similar profiles available" detail="The role group needs comparable percentile dimensions."/>}</div></div></div>
     </section> : <EmptyState title="Select a player" detail="Choose a player to open their scouting report."/>)}
 
     {view === "recruitment" && <section className="pi-view">
-      <SectionTitle eyebrow="RECRUITMENT DESK 2.0" title="Build an evidence-led shortlist" note="Find same-role statistical replacements or explore a different tactical profile. Scores are relative ranking aids, not transfer probabilities."/>
-      <div className="pi-model-validation"><div><span className="pi-eyebrow">SCOUTING MODEL EVIDENCE</span><b>2026 untouched-season holdout</b><small>Forecast evidence is shown separately from recruitment ranking. It does not train or validate recruitment outcomes.</small></div>{Object.entries(mlData?.meta?.forecast_models || {}).map(([key,item])=><article key={key}><span>{({batting_strike_rate:"Batting SR",batting_runs_per_innings:"Runs / innings",bowling_economy:"Bowling economy",bowling_wickets_per_4_overs:"Wickets / 4 overs"})[key] || key}</span><b>{item.ml_candidate_accepted ? `+${fmt(item.relative_mae_improvement_pct,1)}%` : "Baseline retained"}</b><small>{item.selected_model || item.status} · holdout MAE {fmt(item.holdout_metrics?.candidate_mae,2)} vs {fmt(item.holdout_metrics?.baseline_mae,2)} baseline</small></article>)}</div>
-      <div className="pi-recruit-controls"><label><small>TARGET PLAYER</small><select value={target?.id || ""} onChange={e=>{setTargetId(e.target.value);setRecruitCandidateId("");}}>{players.filter(p=>["Batter","Bowler","All-rounder"].includes(p.role)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}</select></label><div className="pi-target-summary"><span>INFERRED ROLE</span><b>{target?.role || "—"}</b><small>{recruitmentV2?.target_tactical_profile || "Tactical profile unavailable"}</small></div><div className="pi-target-summary"><span>CANDIDATES FOUND</span><b>{targetCandidates.length}</b><small>{recruitMode === "like_for_like" ? "Like-for-like shortlist" : "Different-archetype alternatives"}</small></div></div>
-      <div className="pi-recruit-mode"><button className={recruitMode === "like_for_like" ? "active" : ""} onClick={()=>{setRecruitMode("like_for_like");setRecruitCandidateId("");}}>Like-for-like replacements</button><button className={recruitMode === "tactical_alternatives" ? "active" : ""} onClick={()=>{setRecruitMode("tactical_alternatives");setRecruitCandidateId("");}}>Alternative tactical profiles</button></div>
-      {target ? <>
-        <div className="pi-recruit-target-strip"><div><span>ML ARCHETYPE · CLUSTER DESCRIPTION</span><b>{target.name}</b><small>{recruitmentV2?.target_archetype || targetArchetype?.archetype || "Archetype unavailable"}</small><small>Describes the discovered cluster centre; not an individual tactical assignment.</small></div><div><span>STRONGEST PHASE · ROLE-RELATIVE</span><b>{recruitmentV2?.target_tactical_profile || "Insufficient phase sample"}</b><small>Individual phase performance standardised against eligible same-discipline players. Minimum sample: 60 batting balls or 36 bowling balls in that phase.</small></div></div>
-        <div className="pi-replacement-grid">{orderedTargetCandidates.map((p,i)=>{const candidate=players.find(x=>x.id===p.player_id);const candidateArchetype=p.candidate_archetype || mlData?.players?.[p.player_id]?.ml_archetype?.archetype;const selectedCandidate=p.player_id===selectedRecruitCandidate?.id;return <article className={`pi-replacement-card ${selectedCandidate ? "is-selected" : ""}`} key={p.player_id}><div className="pi-replacement-rank">MATCH {String(i+1).padStart(2,"0")}</div><div className="pi-avatar">{initials(p.name)}</div><h4>{p.name}</h4><span className="pi-role-pill">{p.role}</span><div className="pi-candidate-archetype">{candidateArchetype || "Archetype unavailable"}</div><div className="pi-distance"><b>{fmt(p.score,1)}/100</b><small>relative shortlist index · not probability</small>{p.archetype_profile_distance != null && <small>Mean profile distance: {fmt(p.archetype_profile_distance,2)} SD</small>}</div><div className="pi-candidate-tactical"><span>STRONGEST PHASE · ROLE-RELATIVE</span><b>{p.tactical_profile || "Insufficient phase sample"}</b></div><div className="pi-score-components">{Object.entries(p.score_components || {}).map(([k,v])=><div key={k}><span>{({statistical_similarity:"Statistical",phase_suitability:"Phase fit",workload_compatibility:"Workload",archetype_profile_fit:"Profile fit"})[k] || k}</span><b>{fmt(v,0)}</b></div>)}</div><div className="pi-shared-metrics">{(p.shared_metrics||[]).map(x=><span key={x}>{metricLabel(x)}</span>)}</div><button className="pi-select-candidate" onClick={()=>setRecruitCandidateId(p.player_id)}>{selectedCandidate ? "Selected for comparison ✓" : "Compare candidate"}</button><button onClick={()=>{setSelectedId(p.player_id);setView("profile");}}>Open scouting report ↗</button></article>})}{!targetCandidates.length && <EmptyState title="No comparable candidates" detail="No eligible same-role candidates with sufficient shared historical evidence were available."/>}</div>
-        {selectedRecruitEvidence && selectedRecruitCandidate && <div className="pi-recruit-compare"><SectionTitle eyebrow="TARGET VS CANDIDATE" title="Candidate evidence comparison" note="Career metrics, role-relative phase outputs and the exact ranking components used for this shortlist."/><div className="pi-recruit-compare-grid"><div><span>TARGET</span><b>{target.name}</b><small>{target.role}</small></div><div><span>SELECTED CANDIDATE</span><b>{selectedRecruitCandidate.name}</b><small>{selectedRecruitCandidate.role}</small></div>{(recruitMode === "like_for_like" ? ["statistical_similarity","phase_suitability","workload_compatibility","archetype_profile_fit"] : ["statistical_similarity","phase_suitability","workload_compatibility"]).map(k=><div className="pi-compare-score" key={k}><span>{({statistical_similarity:"Statistical similarity",phase_suitability:"Phase suitability",workload_compatibility:"Workload compatibility",archetype_profile_fit:"Archetype profile fit"})[k]}</span><b>{fmt(selectedRecruitEvidence.score_components?.[k],1)} / 100</b></div>)}</div><div className="pi-recruit-compare-stats"><div><span>CAREER METRIC</span><b>{target.name}</b><b>{selectedRecruitCandidate.name}</b><b>Target − candidate</b></div>{[["Batting average","batting","average"],["Strike rate","batting","strike_rate"],["Boundary rate","batting","boundary_pct"],["Dot-ball rate","batting","dot_pct"],["Bowling economy","bowling","economy"],["Bowling average","bowling","average"]].map(([label,section,key])=><div key={key}><span>{label}</span><b>{fmt(target?.[section]?.[key],1)}</b><b>{fmt(selectedRecruitCandidate?.[section]?.[key],1)}</b><b>{fmtDiff(target?.[section]?.[key],selectedRecruitCandidate?.[section]?.[key],1)}</b></div>)}</div><div className="pi-recruit-phase"><div className="pi-recruit-phase-heading"><b>PHASE-BY-PHASE EVIDENCE</b><small>Historical aggregate; batting SR is runs per 100 balls. Bowling economy is runs per 6-ball over.</small></div><div className="pi-recruit-phase-table"><div><span>PHASE</span><b>TARGET BAT SR · BALLS</b><b>CANDIDATE BAT SR · BALLS</b><b>TARGET BOWL ECON</b><b>CANDIDATE BOWL ECON</b><b>TARGET WKTS / 4</b><b>CANDIDATE WKTS / 4</b></div>{["powerplay","middle","death"].map(ph=>{const t=selectedRecruitEvidence.target_phase_breakdown?.[ph] || recruitmentV2?.target_phase_breakdown?.[ph];const c=selectedRecruitEvidence.phase_breakdown?.[ph];return <div key={ph}><span>{ph}</span><b>{fmt(t?.batting_strike_rate,1)} · {t?.batting_balls ?? "—"}</b><b>{fmt(c?.batting_strike_rate,1)} · {c?.batting_balls ?? "—"}</b><b>{fmt(t?.bowling_economy,2)}</b><b>{fmt(c?.bowling_economy,2)}</b><b>{fmt(t?.bowling_wickets_per_4,2)}</b><b>{fmt(c?.bowling_wickets_per_4,2)}</b></div>})}</div></div></div>}
-      </> : <EmptyState title="No eligible target players" detail="The export does not contain a player with a defined specialist role."/>}
-      <div className="pi-method-note"><b>Ranking methodology</b><span>{recruitMode === "like_for_like" ? "Like-for-like: 40% role-peer percentile similarity + 30% phase-profile similarity + 20% per-match workload compatibility + 10% continuous player-level archetype-feature similarity. This is not a binary cluster-match bonus; it compares player-level standardized batting/bowling feature vectors." : "Tactical alternatives: 45% role-peer percentile similarity + 35% phase-profile similarity + 20% workload compatibility. Candidates are drawn from a different discovered archetype."} Scores are calculated from historical IPL performance and are shortlist-relative, not a probability, quality grade or recruitment success prediction. The ML archetype name describes its cluster centre; the strongest-phase label is an individual player statistic relative to the eligible discipline cohort. Batting phase strength uses strike rate; bowling phase strength combines economy control and wickets per four overs.</span></div>
-      <SectionTitle eyebrow="HISTORICAL SQUAD CONTEXT" title="Check role coverage in a recorded IPL squad" note="Historical playing-XI records only. This is not a current squad or availability check."/>
-      <div className="pi-team-controls"><label><small>TEAM</small><select value={teamName} onChange={e=>setTeamName(e.target.value)}><option value="">Select historical team</option>{teamOptions.map(x=><option key={x}>{x}</option>)}</select></label><label><small>SEASON</small><select value={teamSeason} onChange={e=>setTeamSeason(e.target.value)}><option value="all">Select season</option>{seasons.map(x=><option key={x}>{x}</option>)}</select></label></div>
-      {historicalSquad && <div className="pi-historical-fit"><div><span>RECORDED PLAYERS</span><b>{historicalSquad.players_recorded_in_xi}</b></div><div><span>{target?.role || "Target role"} COUNT</span><b>{historicalSquad.role_counts?.[target?.role] ?? "—"}</b></div><div><span>ROLE COVERAGE</span><b>{(historicalSquad.role_coverage_gaps || []).includes(target?.role) ? "Gap flagged" : "No gap flagged"}</b></div><small>Based on players recorded in the selected team's historical XIs. Inferred roles and incomplete historical coverage can affect these counts.</small></div>}
-      <div className="pi-method-note"><b>Data boundaries</b><span>{(recruitment.methodology?.limitations || []).join(" ")} No current contract status, auction price, salary, overseas-player slot, injury status or availability data is available in this archive.</span></div>
+      <SectionTitle eyebrow="RECRUITMENT DESK" title="Find a like-for-like replacement" note="Select a target player to see the closest same-role statistical profiles from the indexed IPL archive."/>
+      <div className="pi-recruit-controls"><label><small>TARGET PLAYER</small><select value={target?.id || ""} onChange={e=>setTargetId(e.target.value)}>{players.filter(p=>["Batter","Bowler","All-rounder"].includes(p.role)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}</select></label><div className="pi-target-summary"><span>REPLACEMENT ROLE</span><b>{target?.role || "—"}</b><small>Same inferred role only</small></div><div className="pi-target-summary"><span>CANDIDATES FOUND</span><b>{targetCandidates.length}</b><small>Maximum five per target</small></div></div>
+      {target ? <div className="pi-replacement-grid">{targetCandidates.map((p,i)=>{const candidate=players.find(x=>x.id===p.player_id);return <article className="pi-replacement-card" key={p.player_id}><div className="pi-replacement-rank">MATCH {String(i+1).padStart(2,"0")}</div><div className="pi-avatar">{initials(p.name)}</div><h4>{p.name}</h4><span className="pi-role-pill">{p.role}</span><div className="pi-distance"><b>{fmt(p.similarity_distance,1)}</b><small>percentile distance · lower is closer</small></div><div className="pi-shared-metrics">{(p.shared_metrics||[]).map(x=><span key={x}>{metricLabel(x)}</span>)}</div><button onClick={()=>{setSelectedId(p.player_id);setView("profile");}}>Explore candidate ↗</button></article>})}{!targetCandidates.length && <EmptyState title="No comparable candidates" detail="No same-role peers with shared percentile metrics were available for this player."/>}</div> : <EmptyState title="No eligible target players" detail="The export does not contain a player with a defined specialist role."/>}
+      <div className="pi-method-note"><b>How the shortlist works</b><span>{recruitment.methodology?.replacement_candidates || "Same inferred role; candidates are ranked by distance across shared role-peer percentile metrics."}</span></div>
+      <SectionTitle eyebrow="TEAM SQUAD AUDIT" title="Understand historical squad balance" note="These are players recorded in Cricsheet playing XIs, grouped by team and season—not current squads."/>
+      <div className="pi-team-controls"><label><small>TEAM</small><select value={teamName} onChange={e=>setTeamName(e.target.value)}><option value="">All teams</option>{teamOptions.map(x=><option key={x}>{x}</option>)}</select></label><label><small>SEASON</small><select value={teamSeason} onChange={e=>setTeamSeason(e.target.value)}><option value="all">All seasons</option>{seasons.map(x=><option key={x}>{x}</option>)}</select></label></div>
+      <div className="pi-team-grid">{selectedTeamRows.slice(0,24).map((team,i)=><article className="pi-team-card" key={`${team.team}-${team.season}`}><div className="pi-team-card-head"><span className={`pi-team-mark team-${i%6}`}>{initials(team.team)}</span><div><b>{team.team}</b><small>IPL {team.season}</small></div><strong>{team.players_recorded_in_xi}</strong></div><div className="pi-role-bars">{Object.entries(team.role_counts||{}).filter(([k])=>k!=="Other").map(([k,v])=><div key={k}><span>{k}</span><b>{v}</b><i><em style={{width:`${team.players_recorded_in_xi?100*v/team.players_recorded_in_xi:0}%`}}/></i></div>)}</div><div className={`pi-gap-note ${team.role_coverage_gaps?.length?"has-gap":""}`}>{team.role_coverage_gaps?.length ? `Role coverage flags: ${team.role_coverage_gaps.join(", ")}` : "No missing role category flagged"}</div><details><summary>View recorded roster</summary><div className="pi-roster">{(team.roster||[]).map(p=><span key={p.player_id}>{p.name} <i>{p.role}</i></span>)}</div></details></article>)}</div>
+      <div className="pi-method-note"><b>Important data boundary</b><span>{(recruitment.methodology?.limitations || []).join(" ")}</span></div>
     </section>}
 
     {view === "matchups" && (selected ? <section className="pi-view">
       <SectionTitle eyebrow="MATCHUP INTELLIGENCE" title="Explore batter vs bowler history" note="See who won the contest, how often they met and how the matchup changed by phase."/>
       <div className="pi-matchup-summary">{phaseMatchupSummary.map((x,i)=><div key={x.phase} className={`pi-phase-card phase-${i}`}><span>{x.phase}</span><b>{compact(x.runs)} <small>runs</small></b><strong>{compact(x.dismissals)} <small>dismissals</small></strong><em>{compact(x.balls)} balls</em></div>)}</div>
+      <SectionTitle eyebrow="BATTER EXPLOITATION INTELLIGENCE" title="Where can the bowling side apply pressure?" note="Observed phase and bowler matchup outcomes compared with this batter's own baseline. A flag is a lead for investigation, not proof of a technical weakness."/>
+      <div className="pi-exploit-overview">
+        <div className="pi-exploit-baseline"><span>BATTER BASELINE STRIKE RATE</span><b>{fmt(exploitation.baselineSR,1)}</b><small>Selected scope · all recorded batting phases</small></div>
+        <div className="pi-exploit-baseline"><span>PHASES FLAGGED</span><b>{exploitation.vulnerabilities.filter(x=>x.flagged).length}</b><small>At least 30 balls and ≥15% below own baseline</small></div>
+        <div className="pi-exploit-baseline"><span>HISTORICAL BOWLER THREATS</span><b>{exploitation.threats.length}</b><small>At least 20 balls plus dismissal/suppression signal</small></div>
+      </div>
+      <div className="pi-exploit-grid">
+        <div className="pi-panel"><SectionTitle eyebrow="PHASE VULNERABILITY" title="Scoring suppression by phase" note="Sample gates: 60+ balls stronger; 30–59 exploratory; below 30 insufficient."/>
+          <div className="pi-exploit-phase-list">{exploitation.vulnerabilities.map(x=><div className="pi-exploit-phase" key={x.phase}><div><b>{x.phase}</b><small>{compact(x.balls)} balls · {x.evidence}</small></div><strong>{fmt(x.strikeRate,1)} SR</strong><span className={x.flagged?"is-flagged":""}>{x.srDelta==null?"—":`${x.srDelta>0?"+":""}${fmt(x.srDelta,1)} vs baseline`}</span></div>)}</div>
+          {!exploitation.phaseStats.some(x=>x.balls>=30)&&<p className="pi-exploit-footnote">Not enough phase-level balls to flag a vulnerability. Treat these numbers as descriptive only.</p>}
+        </div>
+        <div className="pi-panel"><SectionTitle eyebrow="DISMISSAL INTELLIGENCE" title="Recorded dismissal modes" note="Only bowler-credited dismissals from batter-bowler matchup records are included."/>
+          {Object.keys(exploitation.dismissalTypes).length ? <div className="pi-dismissal-list">{Object.entries(exploitation.dismissalTypes).sort((a,b)=>b[1]-a[1]).map(([kind,count])=><div key={kind}><span>{kind.replaceAll("_"," ")}</span><b>{count}</b></div>)}</div> : <EmptyState title="No dismissal pattern available" detail="No bowler-credited dismissal types were recorded for this batter in the selected scope."/>}
+        </div>
+      </div>
+      <div className="pi-panel"><SectionTitle eyebrow="BOWLER-SPECIFIC THREATS" title="Historical matchup pressure" note="Ranked by dismissal rate, then scoring suppression. Opponent records are not causal evidence and small samples remain volatile."/>
+        {exploitation.threats.length ? <div className="pi-exploit-table"><div className="pi-exploit-table-head"><span>Bowler</span><span>Runs / balls</span><span>Strike rate</span><span>Dismissals</span><span>Dismissals / 100 balls</span><span>Suppression</span></div>{exploitation.threats.map(x=><div className="pi-exploit-table-row" key={`${x.bowler_id}-${x.season||"career"}`}><b>{x.bowler}</b><span>{compact(x.runs)} / {compact(x.balls)}</span><span>{fmt(x.strike_rate,1)}</span><span>{compact(x.dismissals)}</span><span>{fmt(x.dismissalRate,1)}</span><span>{fmt(x.suppression,1)}%</span></div>)}</div> : <EmptyState title="No qualifying bowler threat" detail="No opponent meets the minimum matchup sample and signal criteria in this scope."/>}
+      </div>
+      <div className="pi-panel"><SectionTitle eyebrow="PHASE-SPECIFIC BOWLING PLAN LEADS" title="Which bowler-phase combinations have worked?" note="Historical combinations with 12+ balls and at least one dismissal or 20% scoring suppression. Validate context before using tactically."/>
+        {exploitation.phaseThreatList.length ? <div className="pi-exploit-table"><div className="pi-exploit-table-head"><span>Bowler</span><span>Phase</span><span>Runs / balls</span><span>Strike rate</span><span>Dismissals</span><span>Suppression</span></div>{exploitation.phaseThreatList.map(x=><div className="pi-exploit-table-row" key={`${x.bowler_id}-${x.phase}`}><b>{x.bowler}</b><span>{x.phase}</span><span>{compact(x.runs)} / {compact(x.balls)}</span><span>{fmt(x.strike_rate,1)}</span><span>{compact(x.dismissals)}</span><span>{fmt(x.suppression,1)}%</span></div>)}</div> : <EmptyState title="No phase-specific signal" detail="No bowler-phase pairing meets the exploratory sample and signal gates."/>}
+      </div>
+      <div className="pi-method-note"><b>Interpretation & data boundaries</b><span>These are historical outcomes, not verified technical weaknesses. The current Cricsheet export does not provide delivery line/length, pitch coordinates, shot locations, verified bowling styles or batter handedness. No such attributes are inferred. Sample thresholds are transparent screening rules; they are not statistical significance tests.</span></div>
       <div className="pi-panel"><div className="pi-panel-headline"><div><span className="pi-eyebrow">HEAD-TO-HEAD RECORDS</span><h3>{selected.name}'s matchups</h3><p>{season === "all" ? "Career aggregate" : `IPL ${season} only`} · bowler-credited dismissals</p></div><input className="pi-search-inline" value={matchupSearch} onChange={e=>setMatchupSearch(e.target.value)} placeholder="Search opponent…"/></div>
         <div className="pi-matchup-list">{matchupRows.slice(0,30).map((m,i)=>{const batting=m.batter_id===selected.id;return <div className="pi-matchup-row" key={`${m.batter_id}-${m.bowler_id}-${m.season||"career"}-${i}`}><div className="pi-matchup-versus"><span className="pi-matchup-role">{batting?"BATTER VS BOWLER":"BOWLER VS BATTER"}</span><b>{batting?m.bowler:m.batter}</b><small>{m.season?`IPL ${m.season}`:"Career matchup"}</small></div><div><b>{compact(m.runs)}</b><small>Runs</small></div><div><b>{compact(m.balls)}</b><small>Balls</small></div><div><b>{fmt(m.strike_rate,1)}</b><small>Strike rate</small></div><div><b>{compact(m.dismissals)}</b><small>Dismissals</small></div><div className="pi-matchup-boundary"><b>{compact(m.fours)}×4 · {compact(m.sixes)}×6</b><small>{safePct(m.dot_pct)} dots</small></div></div>})}{!matchupRows.length&&<EmptyState title="No matchup records" detail="No recorded batter-bowler encounters match this player and filter."/>}</div>
       </div>
     </section> : <EmptyState title="Choose a player" detail="Select a player from Discover to explore their matchups."/>)}
 
-    <footer className="pi-footer"><span>CRICKET ANALYTICS LAB · PLAYER INTELLIGENCE STUDIO</span><span>Roles are workload-inferred · Archetypes are exploratory clusters · Forecasts are conditional estimates, not selection or availability probabilities.</span></footer>
+    <footer className="pi-footer"><span>CRICKET ANALYTICS LAB · PLAYER INTELLIGENCE STUDIO</span><span>Roles are workload-inferred · Percentiles are role-relative · Recruitment outputs are descriptive, not predictions.</span></footer>
   </div>;
 }
